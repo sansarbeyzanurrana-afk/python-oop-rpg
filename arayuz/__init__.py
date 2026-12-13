@@ -1,0 +1,1 @@
+"""Oyun penceresi (pygame) paketi."""
