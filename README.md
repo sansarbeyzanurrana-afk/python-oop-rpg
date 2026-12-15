@@ -1,90 +1,90 @@
-# Zindanın Derinlikleri – Python OOP RPG
+# Zindanın Derinlikleri – Python OOP Aksiyon Oyunu
 
-Nesne Tabanlı Programlama dersi için **Python** ve **Pygame** ile geliştirilmiş, piksel sanatı grafikli,
-sıra tabanlı bir RPG oyunu. Projenin amacı **kalıtım, çok biçimlilik, soyutlama ve kapsülleme**
-ilkelerini gerçek bir oyun üzerinde göstermektir.
+Nesne Tabanlı Programlama dersi için **Python** ve **Pygame** ile geliştirilmiş, PUBG tarzı **gerçek zamanlı nişan alıp ateş etme** oyunu.
+Projenin amacı **kalıtım, çok biçimlilik, soyutlama ve kapsülleme** ilkelerini gerçek bir oyun üzerinde göstermektir.
 
-> Tüm karakterler ve efektler kod ile çizilmiştir; hiçbir resim dosyası kullanılmaz.
+> Tüm karakterler, efektler ve **ses efektleri** kod ile üretilmiştir; hiçbir resim veya ses dosyası kullanılmaz.
 
 ## Özellikler
 
-- 3 kahraman sınıfı: **Savaşçı**, **Büyücü**, **Okçu**; her birinin kendine özgü saldırısı ve özel yeteneği var
-- 3 yoldaş: **Kurt** (saldırır), **Peri** (iyileştirir), **Baykuş** (mana getirir)
-- 4 bölüm: Goblin → Ork → İskelet → **Kızıl Ejderha (Boss)**
-- İksirler, ganimet, tecrübe puanı ve seviye atlama
-- Animasyonlu can/mana çubukları, uçuşan hasar sayıları, vuruş efektleri, ekran sarsıntısı
-- Titreyen meşaleli zindan arka planı, ekranlar arası yumuşak geçişler
-- Klavye kısayolları: `1` Saldır · `2` Yetenek · `3` Çanta · `4` Kaç · `F11` Tam ekran
+- 3 kahraman: **Savaşçı** (Kalkan Hücumu), **Büyücü** (Ateş Halkası), **Okçu** (Ok Yağmuru)
+- 3 yoldaş: **Kurt** düşmanları ısırır, **Peri** iyileştirir, **Baykuş** cephane getirir
+- 5 büyülü silah: Büyü Tabancası, Ejderha Tüfeği, Yıldırım Asası, Büyülü Pompalı, Keskin Arbalet; her birinin şarjörü, cephanesi ve atış hızı farklı
+- Yerden silah, cephane, iksir ve **zırh yeleği** toplama
+- 4 bölüm, dalga dalga gelen düşmanlar; her düşmanın kendi yapay zekası var
+- Son bölümde **Kızıl Ejderha** ve PUBG'deki gibi **daralan güvenli bölge**
+- Mini harita, öldürme akışı, nişangah ve vuruş işareti, kamera sarsıntısı, ses efektleri
+
+## Kontroller
+
+Oyun tamamen **klavyeyle** oynanabilir; nişan otomatik olarak en yakın düşmana kilitlenir.
+Fareyi oynatırsan elle nişan almaya geçer.
+
+| Tuş | Görev |
+|-----|-------|
+| Ok tuşları / WASD | Yürü |
+| X (veya sol tık) | Ateş et |
+| C (veya Boşluk / sağ tık) | Özel yetenek |
+| TAB / 1 2 3 / Tekerlek | Silah değiştir |
+| R | Şarjör değiştir |
+| Q | İksir iç |
+| E | Yerdeki silahı al |
+| ESC / M / F11 | Duraklat / Ses / Tam ekran |
 
 ## Nasıl Çalıştırılır?
 
-Python 3.9 veya üzeri gerekir.
-
-**Yol 1 – Kısayol (Windows):** `Oyunu_Baslat.bat` dosyasına çift tıkla. İlk seferde gerekli kütüphane otomatik kurulur.
-
-**Yol 2 – Terminal / VS Code:**
-
-```bash
-pip install -r requirements.txt
-python main.py
-```
-
-**Yol 3 – EXE (Windows):** `Exe_Olustur.bat` dosyasına çift tıkla. İşlem bitince
-`dist/ZindaninDerinlikleri.exe` oluşur. Bu exe, Python kurulu olmayan bilgisayarlarda da çalışır.
+- **Kısayol (Windows):** `Oyunu_Baslat.bat` dosyasına çift tıkla.
+- **Terminal / VS Code:** `pip install -r requirements.txt` ve ardından `python main.py`
+- **EXE:** `Exe_Olustur.bat` dosyasına çift tıkla; exe `dist/ZindaninDerinlikleri.exe` konumunda oluşur.
 
 ## Proje Yapısı
 
 ```
-python-oop-rpg/
-├── main.py                 # Oyunun giriş noktası
-├── requirements.txt        # Gerekli kütüphane (pygame-ce)
-├── Oyunu_Baslat.bat        # Çift tıklayınca oyunu başlatır
-├── Exe_Olustur.bat         # Çift tıklayınca .exe dosyası oluşturur
-├── oyun/                   # OYUN KURALLARI (pencereden bağımsız)
-│   ├── karakter.py         # Soyut Karakter sınıfı
-│   ├── kahramanlar.py      # Kahraman, Savasci, Buyucu, Okcu
-│   ├── dusmanlar.py        # Dusman, Goblin, Ork, Iskelet, Ejderha
-│   ├── yoldaslar.py        # Yoldas, Kurt, Peri, Baykus
-│   ├── esyalar.py          # Esya, CanIksiri, ManaIksiri, GucIksiri
-│   ├── savas.py            # Savas sınıfı (adım adım savaş)
-│   ├── macera.py           # Macera sınıfı (bölümler, ganimet, dinlenme)
-│   └── gunluk.py           # Olay mesajları sistemi
-└── arayuz/                 # OYUN PENCERESİ (pygame)
-    ├── uygulama.py         # Pencere ve ana döngü
-    ├── ekranlar.py         # Ekran, BaslangicEkrani, SecimEkrani, SavasEkrani, SonucEkrani...
-    ├── bilesenler.py       # Buton, Cubuk, MetinKutusu, YuzenYazi, Parcacik, Arkaplan
-    └── varliklar.py        # Renkler, yazı tipleri, piksel sanatı çizimleri
+oyun/                  # OYUN KURALLARI (pencereden bağımsız)
+├── varlik.py          # Soyut Varlik: haritadaki her şeyin atası
+├── karakter.py        # Soyut Karakter: can, hareket, geri tepme
+├── kahramanlar.py     # Kahraman, Savasci, Buyucu, Okcu
+├── dusmanlar.py       # Dusman, Goblin, Ork, Iskelet, Ejderha (yapay zekalar)
+├── yoldaslar.py       # Yoldas, Kurt, Peri, Baykus
+├── silahlar.py        # Silah, Mermi ve 5 silah
+├── ganimetler.py      # Ganimet, CanIksiri, CephaneKutusu, ZirhYelegi, SilahGanimeti
+├── bolge.py           # GuvenliBolge (daralan bölge)
+├── dunya.py           # Dunya: çarpışmalar, dalgalar, hasar, olaylar
+└── macera.py          # Bolum ve Macera: bölümler ve oyun akışı
+arayuz/                # OYUN PENCERESİ (pygame)
+├── uygulama.py        # Pencere ve ana döngü
+├── ekran.py           # Soyut Ekran
+├── ekranlar.py        # Menü, seçim ve sonuç ekranları
+├── arena_ekrani.py    # Savaş ekranı, HUD, mini harita
+├── bilesenler.py      # Buton, Cubuk, MetinKutusu, efektler
+├── sesler.py          # Kodla üretilen ses efektleri
+└── varliklar.py       # Renkler, yazı tipleri, piksel sanatı
 ```
 
 ## Sınıf Diyagramı
 
 ```
-                Karakter  (soyut)
-               /                \
-       Kahraman (soyut)        Dusman
-       /     |      \        /   |    |     \
- Savasci  Buyucu   Okcu  Goblin Ork Iskelet Ejderha
-
-   Yoldas (soyut)               Esya (soyut)
-   /    |     \               /      |       \
- Kurt  Peri  Baykus   CanIksiri ManaIksiri GucIksiri
-
-                     Ekran (soyut)
-      /          /           |           \            \
- Baslangic  SecimEkrani   SavasEkrani  SonucEkrani
-            (soyut)
-            /       \
-   KahramanSecim  YoldasSecim
+                     Varlik (soyut)
+        /          |            |            \
+ Karakter (soyut)  Mermi   Ganimet (soyut)   Yoldas (soyut)
+   /        \                 |                 |
+Kahraman   Dusman      CanIksiri, Cephane,   Kurt, Peri, Baykus
+(soyut)    (soyut)     ZirhYelegi, Silah
+  |           |
+Savasci   Goblin, Ork,           Silah (soyut)
+Buyucu    Iskelet, Ejderha       ├── BuyuTabancasi   ├── BuyuluPompali
+Okcu                             ├── EjderhaTufegi   └── KeskinArbalet
+                                 └── YildirimAsasi
 ```
 
 ## OOP İlkeleri Projede Nerede?
 
 | İlke | Nerede? | Örnek |
 |------|---------|-------|
-| **Soyutlama** | `Karakter`, `Kahraman`, `Yoldas`, `Esya`, `Ekran`, `SecimEkrani` | `ABC` ve `@abstractmethod` kullanılır. `saldir()`, `ozel_yetenek()`, `yardim_et()`, `kullan()`, `ciz()` soyut metotlardır. Bu sınıflardan doğrudan nesne oluşturulamaz. |
-| **Kalıtım** | Tüm karakter, yoldaş, eşya ve ekran sınıfları | `Savasci → Kahraman → Karakter`. Can, hasar alma ve iyileşme kodu bir kez yazılır, tüm sınıflar miras alır. `KahramanSecimEkrani` ve `YoldasSecimEkrani` kart çizimini `SecimEkrani`'ndan miras alır. |
-| **Kapsülleme** | `karakter.py`, `kahramanlar.py`, `macera.py`, `bilesenler.py` | Can, mana ve tecrübe `__can`, `__mana`, `__tecrube` olarak gizlidir ve `@property` ile sadece okunabilir. Can yalnızca `hasar_al()` ve `iyiles()` ile değişir; 0'ın altına veya maksimumun üstüne çıkamaz. |
-| **Çok Biçimlilik** | `savas.py`, `uygulama.py` | `Savas` sınıfı sadece `kahraman.saldir()`, `dusman.saldir()`, `yoldas.yardim_et()`, `esya.kullan()` çağırır; nesne hangi sınıftansa onun davranışı çalışır (Okçu kritik vurur, Ork ıska geçebilir, Ejderha ateş püskürür, İskelet dirilir). `Uygulama` da hangi ekranda olduğunu bilmeden `ekran.ciz()` çağırır. |
+| **Soyutlama** | `Varlik`, `Karakter`, `Kahraman`, `Dusman`, `Silah`, `Ganimet`, `Yoldas`, `Ekran` | `guncelle()`, `_yapay_zeka()`, `_yetenegi_uygula()`, `topla()`, `_davran()` soyut metotlardır; bu sınıflardan nesne oluşturulamaz. |
+| **Kalıtım** | Tüm oyun nesneleri | `Okcu → Kahraman → Karakter → Varlik`. Konum, can, hareket ve geri tepme kodu bir kez yazılır, tüm alt sınıflar miras alır. |
+| **Kapsülleme** | `karakter.py`, `kahramanlar.py`, `silahlar.py`, `bolge.py` | Can (`__can`), zırh (`__zirh`), şarjördeki mermi (`__sarjordaki`), yetenek bekleme süresi gizlidir. Yalnızca `hasar_al()`, `ates_et()`, `sarjor_degistir()` gibi metotlarla değişir. |
+| **Çok Biçimlilik** | `dunya.py`, `silahlar.py`, `uygulama.py` | `Dunya` her düşman için sadece `dusman.guncelle()` çağırır: Goblin koşar, Ork hücum eder, İskelet kemik atar, Ejderha ateş püskürür. `silah.ates_et()` pompalıda 7 saçma, arbalette delici ok üretir. `ganimet.topla()` her eşyada farklı çalışır. |
 
 ## Geliştirici
 

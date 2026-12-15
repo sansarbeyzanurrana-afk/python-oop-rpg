@@ -1,12 +1,15 @@
 @echo off
-REM Bu dosyaya cift tiklayinca oyun penceresi acilir.
+REM Bu dosyaya cift tiklayinca oyun penceresi acilir; arkada komut penceresi kalmaz.
 REM Ilk calistirmada gerekli kutuphane (pygame-ce) otomatik kurulur.
-title Zindanin Derinlikleri
 cd /d "%~dp0"
 
 set PY=python
+set PYW=pythonw
 where py >nul 2>nul
-if %errorlevel%==0 set PY=py
+if %errorlevel%==0 (
+    set PY=py
+    set PYW=pyw
+)
 
 %PY% -c "import pygame" >nul 2>nul
 if errorlevel 1 (
@@ -14,5 +17,5 @@ if errorlevel 1 (
     %PY% -m pip install -r requirements.txt
 )
 
-%PY% main.py
-if errorlevel 1 pause
+start "" %PYW% main.py
+exit

@@ -11,7 +11,9 @@ import pygame
 
 from arayuz import varliklar as V
 from arayuz.bilesenler import Arkaplan
-from arayuz.ekranlar import BaslangicEkrani, GENISLIK, YUKSEKLIK
+from arayuz.ekran import GENISLIK, YUKSEKLIK
+from arayuz.ekranlar import BaslangicEkrani
+from arayuz.sesler import Sesler
 
 
 class Uygulama:
@@ -30,6 +32,8 @@ class Uygulama:
         pygame.key.start_text_input()
 
         self.saat = pygame.time.Clock()
+        self.tuval = pygame.Surface((GENISLIK, YUKSEKLIK))    # sarsıntı efekti için ara yüzey
+        self.sesler = Sesler()
         self.arkaplan = Arkaplan((GENISLIK, YUKSEKLIK))
         self.calisiyor = True
         self.dt = 1 / self.FPS
@@ -64,6 +68,9 @@ class Uygulama:
                 self.__ekran.olay_isle(olay)            # ÇOK BİÇİMLİLİK
 
         self.__ekran.guncelle(self.dt)                  # ÇOK BİÇİMLİLİK
+        gorunur = self.__ekran.imlec_gorunur_mu()
+        if pygame.mouse.get_visible() != gorunur:
+            pygame.mouse.set_visible(gorunur)
         self.__ekran.ciz(self.pencere)                  # ÇOK BİÇİMLİLİK
 
         if self.__siradaki is not None or self.__gecis < 0:

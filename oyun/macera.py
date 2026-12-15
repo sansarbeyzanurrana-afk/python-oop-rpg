@@ -1,54 +1,70 @@
 """
 macera.py
 ---------
-Oyunun genel akışını (hangi düşmanla savaşılacak, ganimet, dinlenme)
-yöneten Macera sınıfı. Arayüzden bağımsızdır.
+Bölümler ve oyunun genel akışı.
 """
 
-import random
-
+from oyun.dunya import Dunya
 from oyun.dusmanlar import Goblin, Ork, Iskelet, Ejderha
-from oyun.esyalar import CanIksiri, ManaIksiri, GucIksiri
-from oyun.savas import Savas
-from oyun.gunluk import yaz
+from oyun.silahlar import EjderhaTufegi, BuyuluPompali, YildirimAsasi, KeskinArbalet
+
+
+class Bolum:
+    def __init__(self, no, ad, aciklama, dalgalar, silahlar, tema, bolge=False):
+        self.no = no
+        self.ad = ad
+        self.aciklama = aciklama
+        self.dalgalar = dalgalar       # [[(DusmanSinifi, adet), ...], ...]
+        self.silahlar = silahlar       # haritaya dağıtılacak silahlar
+        self.tema = tema               # zemin rengi teması
+        self.bolge = bolge             # güvenli bölge daralsın mı?
+
+
+BOLUMLER = [
+    Bolum(1, "Goblin Mağarası", "Goblinler her yerden saldırıyor!",
+          [[(Goblin, 6)], [(Goblin, 9)], [(Goblin, 12)]],
+          [EjderhaTufegi], "yesil"),
+    Bolum(2, "Ork Kampı", "Orkların hücumuna dikkat: yere eğilip koşarlar!",
+          [[(Goblin, 6), (Ork, 1)], [(Ork, 2), (Goblin, 8)], [(Ork, 3), (Goblin, 8)]],
+          [BuyuluPompali, YildirimAsasi], "kahve"),
+    Bolum(3, "Kemik Mezarlığı", "İskeletler uzaktan kemik fırlatır. Siper al!",
+          [[(Iskelet, 5), (Goblin, 4)], [(Iskelet, 6), (Ork, 2), (Goblin, 3)], [(Iskelet, 8), (Ork, 2), (Goblin, 5)]],
+          [KeskinArbalet, EjderhaTufegi], "mavi"),
+    Bolum(4, "Ejderhanın İni", "Kızıl Ejderha uyandı. Güvenli bölge daralıyor!",
+          [[(Ejderha, 1)]],
+          [EjderhaTufegi, KeskinArbalet], "kirmizi", bolge=True),
+]
 
 
 class Macera:
     def __init__(self, kahraman):
         self.kahraman = kahraman
-        self.kahraman.envanter = [CanIksiri(), CanIksiri(), ManaIksiri()]
-        self.__dusmanlar = [Goblin(), Ork(), Iskelet(), Ejderha()]
         self.__sira = 0
-        self.savas = None
+        self.toplam_sure = 0.0
 
     @property
-    def bolum_no(self):
-        return self.__sira + 1
+    def bolum(self):
+        return BOLUMLER[self.__sira]
 
     @property
     def bolum_sayisi(self):
-        return len(self.__dusmanlar)
+        return len(BOLUMLER)
 
     @property
-    def bitti_mi(self):
-        return self.__sira >= len(self.__dusmanlar)
+    def son_bolum_mu(self):
+        return self.__sira == len(BOLUMLER) - 1
 
-    def savasi_baslat(self):
-        dusman = self.__dusmanlar[self.__sira]
-        self.savas = Savas(self.kahraman, dusman)
-        yaz(f"Karşına bir {dusman.isim} çıktı!", "ozel")
-        return self.savas
+    def dunya_olustur(self):
+        return Dunya(self.kahraman, self.bolum)
 
-    def savasi_bitir(self):
-        """Savaş sonrası ödülleri verir. Kazanılan eşyayı (varsa) döndürür."""
-        sonuc = self.savas.sonuc
-        dusman = self.savas.dusman
-        ganimet = None
-        if sonuc == "kazandi" and not dusman.boss_mu:
-            ganimet = random.choice([CanIksiri, CanIksiri, ManaIksiri, GucIksiri])()
-            self.kahraman.envanter.append(ganimet)
-        if sonuc in ("kazandi", "kacti"):
-            self.kahraman.iyiles(self.kahraman.max_can // 4)
-            self.kahraman.mana_yenile(self.kahraman.max_mana // 4)
-            self.__sira += 1
-        return ganimet
+    def bolumu_bitir(self, dunya):
+        """Bölüm aralarında dinlenme: can ve cephane yenilenir."""
+        self.toplam_sure += dunya.sure
+        k = self.kahraman
+        iyilesen = k.iyiles(k.max_can * 0.35)
+        k.cephane_ekle(1)
+        for s in k.silahlar:
+            if s:
+                s.dolumu_iptal_et()
+        self.__sira += 1
+        return iyilesen

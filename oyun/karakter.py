@@ -1,34 +1,34 @@
 """
 karakter.py
 -----------
-Oyundaki tüm canlıların (kahramanlar ve düşmanlar) ortak atası olan
-SOYUT Karakter sınıfı.
+Canı olan tüm varlıkların (kahramanlar ve düşmanlar) ortak atası.
 
-Kullanılan OOP ilkeleri:
-  - SOYUTLAMA  : Karakter bir ABC (Abstract Base Class) sınıfıdır.
-                 saldir() metodu soyuttur; her alt sınıf kendi saldırısını
-                 yazmak ZORUNDADIR. Karakter sınıfından doğrudan nesne
-                 oluşturulamaz.
-  - KAPSÜLLEME : Can değeri __can (özel / private) olarak saklanır.
-                 Dışarıdan doğrudan değiştirilemez; sadece hasar_al() ve
-                 iyiles() metotlarıyla kontrollü şekilde değişir.
-                 Böylece can asla 0'ın altına veya max_can'in üstüne çıkamaz.
+  - KALITIM    : Karakter, Varlik sınıfından türer (konum, mesafe... miras alınır).
+  - SOYUTLAMA  : Karakter de soyuttur; guncelle() hâlâ yazılmamıştır.
+  - KAPSÜLLEME : Can değeri __can olarak gizlidir. Sadece hasar_al() ve
+                 iyiles() ile değişir; asla 0'ın altına veya max_can'in
+                 üstüne çıkamaz.
 """
 
-from abc import ABC, abstractmethod
+from oyun.varlik import Varlik
 
 
-class Karakter(ABC):
-    GORUNEN_AD = "Karakter"      # ekranda gösterilecek Türkçe sınıf adı
+class Karakter(Varlik):
+    GORUNEN_AD = "Karakter"
+    YARICAP = 20
 
-    def __init__(self, isim, max_can, saldiri_gucu, savunma):
-        self._isim = isim                  # korumalı (protected)
-        self._saldiri_gucu = saldiri_gucu
-        self._savunma = savunma
-        self.__max_can = max_can           # özel (private)
-        self.__can = max_can               # özel (private)
+    def __init__(self, x, y, isim, max_can, hiz):
+        super().__init__(x, y)                    # KALITIM
+        self._isim = isim
+        self.hiz = hiz                            # piksel / saniye
+        self.__max_can = max_can                  # KAPSÜLLEME
+        self.__can = max_can
+        self.sola_bakiyor = False
+        self.vurulma_efekti = 0.0                 # arayüz beyaz parlama için kullanır
+        self._itme_x = self._itme_y = 0.0         # geri tepme hızı
+        self.hareket_ediyor = False
 
-    # ---------- KAPSÜLLEME: sadece okunabilir özellikler (getter) ----------
+    # ---------- sadece okunabilir özellikler ----------
     @property
     def isim(self):
         return self._isim
@@ -42,42 +42,50 @@ class Karakter(ABC):
         return self.__max_can
 
     @property
-    def saldiri_gucu(self):
-        return self._saldiri_gucu
-
-    @property
-    def savunma(self):
-        return self._savunma
-
-    @property
     def hayatta_mi(self):
         return self.__can > 0
 
-    # ---------- Canı değiştirmenin TEK güvenli yolu ----------
+    # ---------- canı değiştirmenin TEK yolu ----------
     def hasar_al(self, miktar):
-        """Savunmayı düşüp hasarı uygular. Can 0'ın altına inmez."""
-        gercek_hasar = max(1, miktar - self._savunma)
-        self.__can = max(0, self.__can - gercek_hasar)
-        return gercek_hasar
+        miktar = max(1, int(round(miktar)))
+        gercek = min(self.__can, miktar)
+        self.__can -= gercek
+        self.vurulma_efekti = 0.12
+        return gercek
 
     def iyiles(self, miktar):
-        """Canı artırır ama max_can'i aşmaz. Gerçekte iyileşen miktarı döndürür."""
         onceki = self.__can
-        self.__can = min(self.__max_can, self.__can + miktar)
+        self.__can = min(self.__max_can, self.__can + int(miktar))
         return self.__can - onceki
 
-    def _guclen(self, ek_can, ek_saldiri, ek_savunma):
-        """Seviye atlarken alt sınıfların kullandığı korumalı metot."""
-        self.__max_can += ek_can
-        self.__can = self.__max_can        # seviye atlayınca can dolar
-        self._saldiri_gucu += ek_saldiri
-        self._savunma += ek_savunma
+    def _max_can_arttir(self, ek):
+        self.__max_can += ek
+        self.__can += ek
 
-    # ---------- SOYUTLAMA: alt sınıflar bunu yazmak zorunda ----------
-    @abstractmethod
-    def saldir(self, hedef):
-        """Hedefe saldırır. Her karakter türü farklı saldırır (ÇOK BİÇİMLİLİK)."""
-        pass
+    # ---------- fizik ----------
+    def it(self, yon_x, yon_y, guc):
+        """Karakteri bir yöne doğru iter (geri tepme)."""
+        self._itme_x += yon_x * guc
+        self._itme_y += yon_y * guc
+
+    def _itmeyi_uygula(self, dt, dunya):
+        if abs(self._itme_x) + abs(self._itme_y) > 1:
+            dunya.hareket_ettir(self, self._itme_x * dt, self._itme_y * dt)
+            azalma = max(0.0, 1 - dt * 8)
+            self._itme_x *= azalma
+            self._itme_y *= azalma
+
+    def _yuru(self, yx, yy, dt, dunya, hiz=None):
+        hiz = self.hiz if hiz is None else hiz
+        if yx or yy:
+            dunya.hareket_ettir(self, yx * hiz * dt, yy * hiz * dt)
+            self.hareket_ediyor = True
+        else:
+            self.hareket_ediyor = False
+
+    def guncelle(self, dt, dunya):
+        self.vurulma_efekti = max(0.0, self.vurulma_efekti - dt)
+        self._itmeyi_uygula(dt, dunya)
 
     def __str__(self):
         return f"{self._isim} ({self.GORUNEN_AD})"

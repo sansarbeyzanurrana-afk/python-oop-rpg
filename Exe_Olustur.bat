@@ -19,7 +19,10 @@ if errorlevel 1 (
 
 echo.
 echo [2/2] EXE olusturuluyor, bu islem 1-2 dakika surebilir...
-%PY% -m PyInstaller --onefile --windowed --clean --noconfirm --name ZindaninDerinlikleri main.py
+REM Gecici dosyalar OneDrive disinda (TEMP klasorunde) tutulur; OneDrive kilitlemesin diye.
+set GECICI=%TEMP%\zindan_exe_build
+if exist "%GECICI%" rmdir /s /q "%GECICI%"
+%PY% -m PyInstaller --onefile --windowed --noconfirm --name ZindaninDerinlikleri --workpath "%GECICI%" --specpath "%GECICI%" --distpath "%~dp0dist" "%~dp0main.py"
 if errorlevel 1 (
     echo.
     echo HATA: EXE olusturulamadi. Yukaridaki mesajlari kontrol et.

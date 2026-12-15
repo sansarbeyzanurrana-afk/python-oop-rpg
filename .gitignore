@@ -6,3 +6,6 @@ venv/
 build/
 dist/
 *.spec
+hata_kaydi.txt
+islem_kaydi.txt
+Guncelle_ve_Yukle.bat

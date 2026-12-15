@@ -51,8 +51,18 @@ def satirlara_bol(metin, font, genislik):
     return satirlar
 
 
+_isik_onbellek = {}
+
+
 def isik_yuzeyi(yaricap, renk):
-    """Ortası parlak, kenarları sönen dairesel ışık (meşale, büyü parıltısı)."""
+    """Ortası parlak, kenarları sönen dairesel ışık (meşale, büyü parıltısı). Önbelleklidir."""
+    anahtar = (int(yaricap), tuple(renk))
+    if anahtar not in _isik_onbellek:
+        _isik_onbellek[anahtar] = _isik_olustur(int(yaricap), renk)
+    return _isik_onbellek[anahtar]
+
+
+def _isik_olustur(yaricap, renk):
     # Toplamalı (ADD) karıştırmada kullanılır: siyah = etkisiz, renk = parlama
     yuzey = pygame.Surface((yaricap * 2, yaricap * 2))
     yuzey.fill((0, 0, 0))

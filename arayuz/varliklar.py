@@ -269,6 +269,73 @@ SPRITE_VERILERI = {
     },
 }
 
+
+# ---------------------------------------------------------------- silah ve eşya çizimleri
+_SILAH_RENK = {"k": (20, 18, 28), "M": (70, 68, 88), "m": (150, 148, 170), "w": (125, 82, 45),
+               "G": (230, 185, 60), "P": (205, 135, 255), "O": (255, 150, 50), "Y": (255, 220, 120),
+               "C": (110, 220, 255), "c": (220, 250, 255), "g": (150, 255, 150)}
+
+SPRITE_VERILERI.update({
+    "tabanca": {"renkler": _SILAH_RENK, "harita": [
+        ".mmmmmmmmP",
+        ".MMMMMMMMP",
+        ".MwwG.....",
+        ".ww.......",
+    ]},
+    "tufek": {"renkler": _SILAH_RENK, "harita": [
+        "....mmmmmmmmmmmO",
+        "wwwMMMMMMMMMMMMO",
+        "wwwMGM.MM.......",
+        "ww..M..MM.......",
+    ]},
+    "pompali": {"renkler": _SILAH_RENK, "harita": [
+        "...mmmmmmmmmmmY",
+        "wwwMMMMMMMMMMMY",
+        "wwwMGMwwwww....",
+        "ww.............",
+    ]},
+    "arbalet": {"renkler": _SILAH_RENK, "harita": [
+        "........ww...",
+        ".........w...",
+        "wwwwMMMMMMMMg",
+        ".........w...",
+        "........ww...",
+    ]},
+    "asa": {"renkler": _SILAH_RENK, "harita": [
+        "..............CC.",
+        "wwwwwwwwwwwwwwCcC",
+        "..............CC.",
+    ]},
+    "iksir": {"renkler": {"k": (20, 18, 28), "w": (150, 100, 60), "g": (200, 220, 240),
+                          "R": (230, 50, 70), "r": (255, 140, 150)}, "harita": [
+        "..ww..",
+        "..gg..",
+        ".gRRg.",
+        "gRrRRg",
+        "gRRRRg",
+        ".gRRg.",
+    ]},
+    "cephane": {"renkler": {"k": (20, 18, 28), "W": (130, 90, 50), "w": (95, 62, 35),
+                            "Y": (240, 200, 80), "y": (190, 140, 40)}, "harita": [
+        ".YyYyYyY.",
+        ".YyYyYyY.",
+        "WWWWWWWWW",
+        "WwwwYwwwW",
+        "WwwwwwwwW",
+        "WWWWWWWWW",
+    ]},
+    "zirh": {"renkler": {"k": (20, 18, 28), "B": (80, 120, 200), "b": (50, 80, 150),
+                         "m": (170, 180, 200)}, "harita": [
+        ".BB...BB.",
+        "BBBb.bBBB",
+        "BBBBBBBBB",
+        "BmBBBBBmB",
+        "BBBBBBBBB",
+        ".bBBBBBb.",
+        "..bbbbb..",
+    ]},
+})
+
 _sprite_onbellek = {}
 
 
