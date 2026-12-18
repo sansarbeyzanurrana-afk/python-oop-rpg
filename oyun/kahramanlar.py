@@ -49,13 +49,13 @@ class Kahraman(Karakter):
         self.iksir = 2
         self.silahlar = [self.ANA_SILAH(), BuyuTabancasi(), None]
         self.aktif_slot = 0
-        self.yoldas = None
         self.dokunulmaz = False
         # Girdi: arayüz (veya test botu) her karede bunları ayarlar
         self.hareket_x = self.hareket_y = 0.0
         self.nisan_x = self.nisan_y = 0.0
         self.tetik = False
-        self.istatistik = {"oldurme": 0, "atis": 0, "isabet": 0, "verilen_hasar": 0, "alinan_hasar": 0}
+        self.istatistik = {"oldurme": 0, "atis": 0, "isabet": 0, "verilen_hasar": 0, "alinan_hasar": 0,
+                           "puan": 0}
 
     # ---------- KAPSÜLLEME ----------
     @property

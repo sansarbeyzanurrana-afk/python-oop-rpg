@@ -128,6 +128,7 @@ class Sesler:
     def __init__(self):
         self.aktif = False
         self.sessiz = False
+        self.ana_ses = 0.8            # 0..1 arası genel ses seviyesi (Ayarlar ekranından)
         self.__sesler = {}
         self.__son_calma = {}
         try:
@@ -163,5 +164,5 @@ class Sesler:
             return
         self.__son_calma[ad] = simdi
         ses_nesnesi = self.__sesler[ad]
-        ses_nesnesi.set_volume(max(0.0, min(1.0, ses)))
+        ses_nesnesi.set_volume(max(0.0, min(1.0, ses * self.ana_ses)))
         ses_nesnesi.play()

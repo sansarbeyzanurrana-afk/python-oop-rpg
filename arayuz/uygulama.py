@@ -14,6 +14,8 @@ from arayuz.bilesenler import Arkaplan
 from arayuz.ekran import GENISLIK, YUKSEKLIK
 from arayuz.ekranlar import BaslangicEkrani
 from arayuz.sesler import Sesler
+from oyun.kayit import KayitYoneticisi
+from oyun.zorluk import zorluk_bul
 
 
 class Uygulama:
@@ -33,13 +35,21 @@ class Uygulama:
 
         self.saat = pygame.time.Clock()
         self.tuval = pygame.Surface((GENISLIK, YUKSEKLIK))    # sarsıntı efekti için ara yüzey
+        self.kayit = KayitYoneticisi()
         self.sesler = Sesler()
+        self.sesler.sessiz = not self.kayit.ayar("ses")
+        self.sesler.ana_ses = self.kayit.ayar("ses_seviyesi")
         self.arkaplan = Arkaplan((GENISLIK, YUKSEKLIK))
         self.calisiyor = True
         self.dt = 1 / self.FPS
         self.__ekran = BaslangicEkrani(self)
         self.__siradaki = None
         self.__gecis = 0.0          # >0 kararıyor, <0 açılıyor
+
+    @property
+    def zorluk(self):
+        """Ayarlarda seçili zorluk nesnesi (Kolay / Normal / Zor)."""
+        return zorluk_bul(self.kayit.ayar("zorluk"))
 
     @property
     def ekran(self):

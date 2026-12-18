@@ -9,7 +9,8 @@ Kalıtım ağacı:
       ├── EjderhaTufegi     (tarama tüfeği)
       ├── YildirimAsasi     (hafif makineli)
       ├── BuyuluPompali     (pompalı: tek atışta 7 saçma)
-      └── KeskinArbalet     (keskin nişancı: mermi düşmanları deler geçer)
+      ├── KeskinArbalet     (keskin nişancı: mermi düşmanları deler geçer)
+      └── BuzAsasi          (vurduğu düşmanı dondurup yavaşlatır)
 
   - SOYUTLAMA      : Silah sınıfından nesne oluşturulamaz.
   - KAPSÜLLEME     : Şarjördeki ve yedekteki mermi sayısı gizlidir (__sarjordaki,
@@ -17,19 +18,22 @@ Kalıtım ağacı:
                      cephane_ekle() ile değişir.
   - ÇOK BİÇİMLİLİK : Kahraman sadece silah.ates_et() çağırır. Pompalı 7 saçma,
                      arbalet delici ok, tabanca tek büyü mermisi üretir.
+                     ETKI sınıf özelliği sayesinde Ejderha Tüfeği yakar,
+                     Buz Asası dondurur.
 """
 
 import math
 import random
 from abc import ABC
 
+from oyun.etkiler import Yanma, Yavaslama
 from oyun.varlik import Varlik
 
 
 class Mermi(Varlik):
     YARICAP = 6
 
-    def __init__(self, x, y, aci, hiz, hasar, sahip, tur, renk, omur=1.4, delici=False, itme=60):
+    def __init__(self, x, y, aci, hiz, hasar, sahip, tur, renk, omur=1.4, delici=False, itme=60, etki=None):
         super().__init__(x, y)
         self.vx = math.cos(aci) * hiz
         self.vy = math.sin(aci) * hiz
@@ -43,8 +47,17 @@ class Mermi(Varlik):
         self.itme = itme
         self.vurulanlar = set()     # delici mermi aynı düşmana iki kez vurmasın
         self.isabet_etti = False
+        self.etki = etki            # (EtkiSinifi, süre) ya da None: vurduğu karaktere yapışır
+        self.onceki_x, self.onceki_y = self.x, self.y   # bir önceki karedeki konum (çarpışma için)
+        self.duvara_carpti = False
+        self.__ilk_kare = True
+        self.kaynak = None          # öldürme akışında görünecek silah adı
 
     def guncelle(self, dt, dunya):
+        if self.__ilk_kare:
+            self.__ilk_kare = False          # ilk karede yol, tetiği çekenden başlar
+        else:
+            self.onceki_x, self.onceki_y = self.x, self.y
         self.x += self.vx * dt
         self.y += self.vy * dt
         self.omur -= dt
@@ -52,6 +65,7 @@ class Mermi(Varlik):
             self.silinecek = True
         elif dunya.duvar_var_mi(self.x, self.y, 2):
             self.silinecek = True
+            self.duvara_carpti = True    # bu karede yine de yolundaki düşmana çarpabilir
             dunya.olay("duvara_carpti", x=self.x, y=self.y, renk=self.renk)
 
 
@@ -70,6 +84,8 @@ class Silah(ABC):
     RENK = (190, 120, 255)
     ITME = 60
     ACIKLAMA = ""
+    ETKI = None               # vurulana yapışacak DurumEtkisi sınıfı
+    ETKI_SURESI = 0.0
 
     def __init__(self):
         self.__sarjordaki = self.SARJOR
@@ -140,7 +156,13 @@ class Silah(ABC):
         self.__bekleme = 1.0 / self.ATIS_HIZI
         # namlu ucundan çıksın
         nx, ny = x + math.cos(aci) * 34, y + math.sin(aci) * 34
-        return self._mermileri_olustur(nx, ny, aci, sahip, hasar_carpani)
+        mermiler = self._mermileri_olustur(nx, ny, aci, sahip, hasar_carpani)
+        for m in mermiler:
+            m.kaynak = self.AD
+            m.onceki_x, m.onceki_y = x, y          # namludan değil, tetiği çekenden başlasın
+            if self.ETKI:
+                m.etki = (self.ETKI, self.ETKI_SURESI)
+        return mermiler
 
     def _mermileri_olustur(self, x, y, aci, sahip, carpan):
         """Varsayılan: tek mermi. Alt sınıflar bunu ezer (METOT EZME)."""
@@ -165,7 +187,8 @@ class EjderhaTufegi(Silah):
     MERMI_HIZI, SACILMA, MENZIL = 1150, 5, 1.1
     MERMI_TURU = "ates"
     RENK = (255, 150, 50)
-    ACIKLAMA = "Hızlı tarama. Her işe yarar."
+    ACIKLAMA = "Hızlı tarama. Vurduğunu yakar."
+    ETKI, ETKI_SURESI = Yanma, 1.6
 
 
 class YildirimAsasi(Silah):
@@ -215,4 +238,16 @@ class KeskinArbalet(Silah):
                       self.RENK, self.MENZIL, delici=True, itme=self.ITME)]
 
 
-TUM_SILAHLAR = [BuyuTabancasi, EjderhaTufegi, YildirimAsasi, BuyuluPompali, KeskinArbalet]
+class BuzAsasi(Silah):
+    AD = "Buz Asası"
+    TUR = "buzasa"
+    HASAR, ATIS_HIZI, SARJOR, YEDEK, DOLUM_SURESI = 22, 3.2, 14, 56, 1.6
+    MERMI_HIZI, SACILMA, MENZIL = 820, 2, 1.1
+    MERMI_TURU = "buz"
+    RENK = (150, 220, 255)
+    ITME = 40
+    ACIKLAMA = "Vurduğu düşmanı dondurup yavaşlatır."
+    ETKI, ETKI_SURESI = Yavaslama, 2.2
+
+
+TUM_SILAHLAR = [BuyuTabancasi, EjderhaTufegi, YildirimAsasi, BuyuluPompali, KeskinArbalet, BuzAsasi]

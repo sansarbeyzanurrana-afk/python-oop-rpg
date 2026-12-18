@@ -14,17 +14,21 @@ import pygame
 from arayuz import varliklar as V
 from arayuz.bilesenler import (Buton, YuzenYazi, Parcacik, patlama, metin_ciz, panel_ciz, isik_yuzeyi)
 from arayuz.ekran import Ekran, GENISLIK, YUKSEKLIK
-from oyun.dusmanlar import Ork, Ejderha
+from oyun.basarimlar import BasarimDenetleyici, bos_durum
+from oyun.dusmanlar import Ork
+from oyun.etkiler import Yavaslama, Yanma, Zehir
 from oyun.ganimetler import SilahGanimeti, CanIksiri, CephaneKutusu, ZirhYelegi
 
-OLCEK = {"Ejderha": 7, "Ork": 5, "Kurt": 3, "Peri": 3, "Baykus": 3}
+OLCEK = {"Ejderha": 7, "Ork": 5}
 ESYA_SPRITE = {CanIksiri: "iksir", CephaneKutusu: "cephane", ZirhYelegi: "zirh"}
 TEMALAR = {
     "yesil": ((46, 54, 44), (66, 92, 52)),
     "kahve": ((58, 48, 40), (100, 74, 46)),
     "mavi": ((42, 46, 58), (70, 80, 110)),
     "kirmizi": ((54, 36, 36), (120, 50, 36)),
+    "mor": ((40, 34, 52), (84, 60, 120)),
 }
+ETKI_SIMGESI = {Yavaslama: "DONMUŞ", Yanma: "YANIYOR", Zehir: "ZEHİRLİ"}
 KISAYOL_YARDIMI = [("Ok tuşları / WASD", "Yürü"), ("X  (veya sol tık)", "Ateş et"),
                    ("C  (veya Boşluk)", "Özel yetenek"), ("TAB / 1 2 3", "Silah değiştir"),
                    ("R", "Şarjör değiştir"), ("Q", "İksir iç"), ("E", "Yerdeki silahı al"),
@@ -136,6 +140,9 @@ class ArenaEkrani(Ekran):
         self.giris = 3.2
         self.bolum_oldurme = self.k.istatistik["oldurme"]
         self.bolum_atis, self.bolum_isabet = self.k.istatistik["atis"], self.k.istatistik["isabet"]
+        self.bolum_alinan_hasar = self.k.istatistik["alinan_hasar"]
+        self.denetleyici = BasarimDenetleyici(uygulama.kayit)
+        self.basarim_kuyrugu = []    # [başarım, geçen süre]
         self.panel = None
         self.devam = Buton((0, 0, 300, 60), "Sonraki Bölüm  ›", (60, 130, 80), boyut=24)
         self.duraklat_butonlari = [Buton((GENISLIK // 2 - 150, 300, 300, 58), "Devam Et", (60, 130, 80)),
@@ -195,6 +202,7 @@ class ArenaEkrani(Ekran):
                     self.ses.cal("bos", 0.6)
             elif olay.key == pygame.K_m:
                 self.ses.sessiz = not self.ses.sessiz
+                self.uygulama.kayit.ayar_degistir("ses", not self.ses.sessiz)
         elif olay.type == pygame.MOUSEBUTTONDOWN and olay.button == 3:
             k.yetenegi_kullan(d)
         elif olay.type == pygame.MOUSEWHEEL:
@@ -215,7 +223,7 @@ class ArenaEkrani(Ekran):
         if self.klavye_modu:
             # OTOMATİK NİŞAN: görüş alanındaki en yakın düşmana kilitlen
             hedef, en_yakin = None, 750
-            for d in self.dunya.canli_dusmanlar:
+            for d in self.dunya.hedeflenebilir_dusmanlar:
                 m = d.mesafe(k)
                 if m < en_yakin:
                     hedef, en_yakin = d, m
@@ -291,6 +299,12 @@ class ArenaEkrani(Ekran):
         if self.dunya.sonuc == "kazandi" and self.durum == "oyun":
             self.durum, self.bitis_sayaci = "bitti", 1.6
             self.k.tetik = False
+            self.macera.bolum_kazanildi()
+            self.basarimlari_denetle(bolum_bitti=self.dunya.bolum.no)
+        for kayit in self.basarim_kuyrugu[:1]:
+            kayit[1] += dt
+        if self.basarim_kuyrugu and self.basarim_kuyrugu[0][1] > 3.4:
+            self.basarim_kuyrugu.pop(0)
         elif self.dunya.sonuc == "kaybetti" and self.durum == "oyun":
             self.durum, self.bitis_sayaci = "olum", 2.2
         if self.durum in ("bitti", "olum") and self.bitis_sayaci > 0:
@@ -304,6 +318,22 @@ class ArenaEkrani(Ekran):
     def bildir(self, baslik, alt="", renk=V.ALTIN, sure=2.2):
         self.bildirim = (baslik, alt, renk, sure)
 
+    def basarim_durumu(self, bolum_bitti=None, kazandi=False):
+        """Başarımların koşullarını denetlemek için oyunun anlık durumunu hazırlar."""
+        k = self.k
+        atis = k.istatistik["atis"] - self.bolum_atis
+        isabet = k.istatistik["isabet"] - self.bolum_isabet
+        return bos_durum(oldurme=k.istatistik["oldurme"], seviye=k.seviye,
+                         dolu_slot=sum(1 for s in k.silahlar if s), bolum_bitti=bolum_bitti,
+                         bolum_hasarsiz=k.istatistik["alinan_hasar"] == self.bolum_alinan_hasar,
+                         bolum_atis=atis, bolum_isabet_orani=100 * isabet / atis if atis else 0,
+                         kazandi=kazandi, zorluk=self.macera.zorluk.KIMLIK)
+
+    def basarimlari_denetle(self, bolum_bitti=None):
+        for b in self.denetleyici.denetle(self.basarim_durumu(bolum_bitti)):
+            self.basarim_kuyrugu.append([b, 0.0])
+            self.ses.cal("seviye", 0.7)
+
     def olaylari_isle(self):
         k = self.k
         for tur, v in self.dunya.olaylari_al():
@@ -312,7 +342,7 @@ class ArenaEkrani(Ekran):
             if tur == "ates":
                 silah = v["silah"]
                 self.ses.cal({"tabanca": "tabanca", "tufek": "tufek", "asa": "asa", "pompali": "pompali",
-                              "arbalet": "arbalet"}.get(silah, "tabanca"), 0.55)
+                              "arbalet": "arbalet", "buzasa": "asa"}.get(silah, "tabanca"), 0.55)
                 self.namlu = 0.06
                 self.geri_tepme = {"pompali": 14, "arbalet": 12, "tufek": 5, "asa": 3}.get(silah, 6)
                 if silah in ("pompali", "arbalet"):
@@ -337,6 +367,7 @@ class ArenaEkrani(Ekran):
                                                      (200, 40, 50) if not v.get("boss") else (255, 140, 40),
                                                      0.4, 3, 300))
             elif tur == "olum":
+                self.basarimlari_denetle()
                 self.olumler.append([v["sinif"], v["x"], v["y"], 0.0, v["sola"]])
                 self.akis.append([(k.isim, v["kaynak"], v["isim"]), 0.0])
                 self.akis = self.akis[-5:]
@@ -358,9 +389,12 @@ class ArenaEkrani(Ekran):
                 self.ses.cal("olum", 0.9)
                 self.bildir("ÖLDÜN", f"{v['kaynak']} seni alt etti", (230, 70, 70), 4)
             elif tur == "toplandi":
+                if v["esya"] == "silah":
+                    self.basarimlari_denetle()
                 self.yazilar.append(YuzenYazi(v["mesaj"], sx, sy - 30, (255, 240, 170), 22))
                 self.ses.cal("topla", 0.6)
             elif tur == "seviye":
+                self.basarimlari_denetle()
                 self.bildir(f"SEVİYE {v['seviye']}!", "Can ve hasar arttı", V.ALTIN, 2.0)
                 self.ses.cal("seviye", 0.6)
                 patlama(self.parcaciklar, sx, sy - 30, V.ALTIN, 40, 300)
@@ -398,15 +432,26 @@ class ArenaEkrani(Ekran):
             elif tur == "bolge_daraliyor":
                 self.bildir("GÜVENLİ BÖLGE DARALIYOR!", "Mavi alanın dışında kalma!", (110, 170, 255), 2.5)
                 self.ses.cal("alarm", 0.5)
-            elif tur == "isirik":
-                patlama(self.parcaciklar, sx, sy - 10, (220, 220, 230), 6, 120)
-            elif tur == "iyilesme":
-                self.yazilar.append(YuzenYazi(f"+{v['miktar']}", sx + 20, sy - 60, (120, 255, 140), 20))
-            elif tur == "cephane_getirdi":
-                self.yazilar.append(YuzenYazi("+Cephane", sx, sy - 20, (255, 220, 120), 20))
-                self.ses.cal("topla", 0.4)
             elif tur == "dusman_ates":
                 self.ses.cal("dusman_ates", 0.3, 0.05)
+            elif tur == "etki_vurus":
+                renk = (255, 150, 60) if v["tur"] == "Yanma" else (140, 240, 100)
+                self.yazilar.append(YuzenYazi(str(v["miktar"]), sx + random.randint(-14, 14), sy - 46, renk, 18))
+            elif tur == "golge_kayboldu":
+                patlama(self.parcaciklar, sx, sy - 20, (90, 60, 140), 18, 160)
+                self.ses.cal("dogdu", 0.3, 0.1)
+            elif tur == "golge_belirdi":
+                patlama(self.parcaciklar, sx, sy - 20, (200, 130, 255), 22, 200)
+                self.ses.cal("ork", 0.45, 0.1)
+            elif tur == "sifa":
+                ksx, ksy = self.ekrana(v["kx"], v["ky"])
+                for i in range(12):
+                    t = i / 11
+                    self.parcaciklar.append(Parcacik(ksx + (sx - ksx) * t, ksy - 30 + (sy - ksy) * t,
+                                                     random.uniform(-20, 20), random.uniform(-60, -20),
+                                                     (120, 255, 140), 0.5, 3))
+                if v["miktar"]:
+                    self.yazilar.append(YuzenYazi(f"+{v['miktar']}", sx, sy - 60, (120, 255, 140), 20))
 
     def leke_birak(self, x, y, boyut):
         """Ölen düşmanın yerine zemine kalıcı bir leke çizer."""
@@ -530,8 +575,6 @@ class ArenaEkrani(Ekran):
             cizilecek.append((d.y, "karakter", d))
         if self.k.hayatta_mi:
             cizilecek.append((self.k.y, "kahraman", self.k))
-        if self.k.yoldas and self.k.hayatta_mi:
-            cizilecek.append((self.k.yoldas.y, "yoldas", self.k.yoldas))
         for o in self.olumler:
             cizilecek.append((o[2], "olum", o))
         cizilecek.sort(key=lambda c: c[0])
@@ -540,8 +583,6 @@ class ArenaEkrani(Ekran):
                 self.engel_ciz(yuzey, nesne)
             elif tur == "olum":
                 self.olum_ciz(yuzey, nesne)
-            elif tur == "yoldas":
-                self.yoldas_ciz(yuzey, nesne)
             else:
                 self.karakter_ciz(yuzey, nesne)
         if not self.k.hayatta_mi:
@@ -570,10 +611,20 @@ class ArenaEkrani(Ekran):
         ad = sprite_adi(c)
         olcek = OLCEK.get(ad, 4)
         zipla = -abs(math.sin(self.sure * 13 + c.x * 0.01)) * 5 if c.hareket_ediyor else math.sin(self.sure * 2.5) * 1.5
-        golge_g = 44 if olcek <= 4 else olcek * 14
-        pygame.draw.ellipse(yuzey, (8, 6, 12), (sx - golge_g // 2, sy + 4, golge_g, golge_g // 3))
+        gorunurluk = getattr(c, "gorunurluk", 1.0)
         s = V.sprite(ad, olcek, yansit=(c.sola_bakiyor if ad != "Ejderha" else not c.sola_bakiyor))
         rect = s.get_rect(midbottom=(sx, sy + 10 + zipla))
+        if gorunurluk <= 0.02:
+            # tamamen görünmez Gölge: sadece havada hafif bir titreşim belli olur
+            if random.random() < 0.3:
+                self.parcaciklar.append(Parcacik(sx + random.randint(-14, 14), sy - random.randint(5, 50),
+                                                 0, -30, (70, 50, 110), 0.35, 2))
+            return
+        if gorunurluk < 1:
+            s = s.copy()
+            s.set_alpha(int(255 * gorunurluk))
+        golge_g = 44 if olcek <= 4 else olcek * 14
+        pygame.draw.ellipse(yuzey, (8, 6, 12), (sx - golge_g // 2, sy + 4, golge_g, golge_g // 3))
 
         # hazırlanan düşman (Ork hücumu, Ejderha nefesi) kırmızı yanıp söner
         if getattr(c, "hazirlaniyor", False):
@@ -592,6 +643,7 @@ class ArenaEkrani(Ekran):
                              beyaz=True).copy()
             beyaz.set_alpha(int((70 if getattr(c, "BOSS", False) else 210) * c.vurulma_efekti / 0.12))
             yuzey.blit(beyaz, rect)
+        self.etkileri_ciz(yuzey, c, ad, olcek, rect)
         if c is self.k:
             self.silah_ciz(yuzey, sx, sy)
             if c.dokunulmaz:
@@ -601,6 +653,20 @@ class ArenaEkrani(Ekran):
             oran = c.can / c.max_can
             pygame.draw.rect(yuzey, (10, 8, 14), (sx - gen // 2 - 1, rect.y - 12, gen + 2, 7))
             pygame.draw.rect(yuzey, (220, 60, 60), (sx - gen // 2, rect.y - 11, int(gen * oran), 5))
+
+    def etkileri_ciz(self, yuzey, c, ad, olcek, rect):
+        """Donmuş karakter buz mavisine, yanan karakter turuncuya boyanır; üstünden parçacık çıkar."""
+        for etki in c.etkiler:
+            renkli = V.sprite(ad, olcek, yansit=(c.sola_bakiyor if ad != "Ejderha" else not c.sola_bakiyor),
+                              beyaz=True).copy()
+            renkli.fill((*etki.RENK, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            renkli.set_alpha(int(60 + 25 * math.sin(self.sure * 8)))
+            yuzey.blit(renkli, rect)
+            if random.random() < (0.5 if isinstance(etki, Yanma) else 0.2):
+                x = rect.centerx + random.randint(-rect.width // 3, rect.width // 3)
+                y = rect.y + random.randint(rect.height // 4, rect.height - 6)
+                vy = -90 if isinstance(etki, Yanma) else (-40 if isinstance(etki, Zehir) else 30)
+                self.parcaciklar.append(Parcacik(x, y, random.uniform(-15, 15), vy, etki.RENK, 0.45, 3))
 
     def silah_ciz(self, yuzey, sx, sy):
         k = self.k
@@ -625,15 +691,6 @@ class ArenaEkrani(Ekran):
             r = pygame.Rect(sx - 24, sy - 104, 48, 48)
             pygame.draw.arc(yuzey, (60, 56, 70), r, 0, math.tau, 4)
             pygame.draw.arc(yuzey, V.BEYAZ, r, math.pi / 2, math.pi / 2 + math.tau * silah.dolum_orani, 4)
-
-    def yoldas_ciz(self, yuzey, y):
-        sx, sy = self.ekrana(y.x, y.y)
-        ad = sprite_adi(y)
-        havada = ad != "Kurt"
-        s = V.sprite(ad, 3, yansit=y.sola_bakiyor)
-        zipla = math.sin(self.sure * 6) * 4 if havada else 0
-        pygame.draw.ellipse(yuzey, (8, 6, 12), (sx - 16, sy + (14 if havada else 2), 32, 10))
-        yuzey.blit(s, s.get_rect(midbottom=(sx, sy + 6 + zipla)))
 
     def olum_ciz(self, yuzey, o):
         ad, x, y, t, sola = o
@@ -666,6 +723,19 @@ class ArenaEkrani(Ekran):
                 pygame.draw.line(yuzey, (230, 250, 255), (sx - yx * 14, sy - yy * 14), (sx, sy), 3)
             elif m.tur == "sacma":
                 pygame.draw.circle(yuzey, m.renk, (sx, sy), 4)
+            elif m.tur == "buz":
+                parilti = isik_yuzeyi(22, m.renk)
+                yuzey.blit(parilti, parilti.get_rect(center=(sx, sy)), special_flags=pygame.BLEND_RGB_ADD)
+                a = self.sure * 10
+                for i in range(3):    # dönen kar tanesi
+                    ux, uy = math.cos(a + i * math.pi / 3) * 8, math.sin(a + i * math.pi / 3) * 8
+                    pygame.draw.line(yuzey, (230, 250, 255), (sx - ux, sy - uy), (sx + ux, sy + uy), 2)
+            elif m.tur == "zehir":
+                parilti = isik_yuzeyi(30, m.renk)
+                yuzey.blit(parilti, parilti.get_rect(center=(sx, sy)), special_flags=pygame.BLEND_RGB_ADD)
+                pygame.draw.circle(yuzey, (60, 140, 40), (sx, sy), 10)
+                pygame.draw.circle(yuzey, m.renk, (sx, sy), 7)
+                pygame.draw.circle(yuzey, (220, 255, 200), (sx - 3, sy - 3), 2)
             else:   # buyu, ates
                 boyut = 7 if m.sahip == "dusman" else 5
                 parilti = isik_yuzeyi(boyut * 4, m.renk)
@@ -677,8 +747,11 @@ class ArenaEkrani(Ekran):
     def hud_ciz(self, yuzey):
         k, d = self.k, self.dunya
         # --- üst orta: bölüm + kalan düşman
+        z = self.macera.zorluk
         metin_ciz(yuzey, f"BÖLÜM {d.bolum.no}  •  {d.bolum.ad.upper()}", V.yazi_tipi(15, True), (220, 210, 200),
                   (GENISLIK // 2, 12), "orta")
+        if z.KIMLIK != "normal":
+            metin_ciz(yuzey, z.AD.upper(), V.yazi_tipi(13, True), z.RENK, (GENISLIK // 2 + 150, 46), "sol", False)
         kutu = pygame.Rect(GENISLIK // 2 - 60, 34, 120, 40)
         panel_ciz(yuzey, kutu, (15, 12, 20), (90, 80, 100), 190, 8)
         metin_ciz(yuzey, str(d.kalan_dusman), V.yazi_tipi(24, True), V.BEYAZ, (kutu.x + 40, kutu.y + 5), "orta")
@@ -743,6 +816,17 @@ class ArenaEkrani(Ekran):
             pygame.draw.rect(yuzey, (80, 140, 240), (x, y - 13, int(gen * k.zirh / k.MAX_ZIRH), 6), border_radius=3)
             zs = V.sprite("zirh", 2)
             yuzey.blit(zs, zs.get_rect(midright=(x - 8, y - 10)))
+        # kahramanın üzerindeki etkiler (DONMUŞ, ZEHİRLİ...)
+        ex = x
+        for etki in k.etkiler:
+            yazi = ETKI_SIMGESI.get(type(etki), etki.AD.upper())
+            font = V.yazi_tipi(13, True)
+            g = font.size(yazi)[0] + 16
+            ey = y - 44
+            pygame.draw.rect(yuzey, tuple(c // 3 for c in etki.RENK), (ex, ey, g, 22), border_radius=11)
+            pygame.draw.rect(yuzey, etki.RENK, (ex, ey, g, 22), 2, border_radius=11)
+            metin_ciz(yuzey, yazi, font, etki.RENK, (ex + g // 2, ey + 3), "orta", False)
+            ex += g + 6
         # seviye / tecrübe
         metin_ciz(yuzey, f"Sv. {k.seviye}", V.yazi_tipi(14, True), V.ALTIN, (x, y + 22))
         pygame.draw.rect(yuzey, (30, 26, 36), (x + 52, y + 29, gen - 52, 4))
@@ -801,6 +885,8 @@ class ArenaEkrani(Ekran):
         metin_ciz(yuzey, aktif_silah.AD, V.yazi_tipi(16, True), aktif_silah.RENK,
                   (GENISLIK - 14, YUKSEKLIK - 118), "sag")
 
+        self.basarim_bildirimi_ciz(yuzey)
+
         # --- bildirim ve bölüm girişi
         if self.bildirim:
             baslik, alt, renk, kalan = self.bildirim
@@ -828,6 +914,24 @@ class ArenaEkrani(Ekran):
                 r.set_alpha(int(255 * alfa))
                 yuzey.blit(r, r.get_rect(midtop=(GENISLIK // 2, YUKSEKLIK // 2 + yy)))
 
+    def basarim_bildirimi_ciz(self, yuzey):
+        """Yeni açılan başarım sol üstten kayarak gelir."""
+        if not self.basarim_kuyrugu:
+            return
+        b, t = self.basarim_kuyrugu[0]
+        giris = min(1.0, t / 0.35)
+        cikis = min(1.0, max(0.0, (3.4 - t) / 0.35))
+        kayma = (1 - min(giris, cikis)) ** 2
+        r = pygame.Rect(int(16 - 360 * kayma), 16, 330, 70)
+        panel_ciz(yuzey, r, (24, 20, 30), b.RENK, 235, 12, 2)
+        parilti = isik_yuzeyi(40, b.RENK)
+        yuzey.blit(parilti, parilti.get_rect(center=(r.x + 38, r.centery)), special_flags=pygame.BLEND_RGB_ADD)
+        kupa = V.sprite("kupa", 4)
+        yuzey.blit(kupa, kupa.get_rect(center=(r.x + 38, r.centery)))
+        metin_ciz(yuzey, "BAŞARIM AÇILDI", V.yazi_tipi(12, True), V.ALTIN, (r.x + 72, r.y + 10), golge=False)
+        metin_ciz(yuzey, b.AD, V.yazi_tipi(19, True), V.BEYAZ, (r.x + 72, r.y + 25))
+        metin_ciz(yuzey, b.ACIKLAMA, V.yazi_tipi(13), V.GRI, (r.x + 72, r.y + 48), golge=False)
+
     def mini_harita_ciz(self, yuzey):
         d = self.dunya
         gen, yuk = 230, 153
@@ -843,7 +947,7 @@ class ArenaEkrani(Ekran):
         for g in d.ganimetler:
             pygame.draw.rect(harita, (255, 220, 120) if isinstance(g, SilahGanimeti) else (200, 180, 120),
                              (g.x * o - 1, g.y * o - 1, 3, 3))
-        for dsm in d.canli_dusmanlar:
+        for dsm in d.hedeflenebilir_dusmanlar:
             pygame.draw.circle(harita, (255, 70, 60), (dsm.x * o, dsm.y * o), 5 if dsm.BOSS else 2)
         k = self.k
         kx, ky = k.x * o, k.y * o
@@ -858,7 +962,7 @@ class ArenaEkrani(Ekran):
     def kilit_ciz(self, yuzey):
         """Klavye modunda kilitlenilen düşmanın etrafında dönen hedef işareti."""
         h = self.kilitli_hedef
-        if not h or not h.hayatta_mi:
+        if not h or not h.hayatta_mi or not h.hedeflenebilir:
             return
         sx, sy = self.ekrana(h.x, h.y - (40 if h.BOSS else 18))
         r = (h.YARICAP + 16) * (1 + 0.08 * math.sin(self.sure * 8))
